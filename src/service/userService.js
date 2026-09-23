@@ -12,10 +12,23 @@ const userService = {
             where:{email}
         })
     },
-    async findById(Id){
+    async findByUserId(userId){
+        console.log("User id service:", userId)
         return await prisma.user.findUnique({
-            where:{id}
-        })
+            where:{id : Number(userId)},
+            include: {
+                agendamentos: {
+                    include: {
+                        servico: {
+                            include: { 
+                                prestador: { 
+                                    include: { user: true } 
+                                            } 
+                                    }
+                                }
+                            }
+                         }
+                }})
     }
 }
 

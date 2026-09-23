@@ -1,0 +1,109 @@
+import agendamentoService from "../service/agendamentoService.js";
+import prestadorService from "../service/prestadorService.js"
+const agendamentoController = {
+
+    async create(req, res) {
+        try {
+            // ID do cliente vem do JWT
+            const clienteId = req.user.userId;
+
+            // Dados enviados pelo frontend
+            const { servicoId, data, horario } = req.body;
+
+            // Validação básica
+            if (!servicoId || !data || !horario) {
+                return res.status(400).json({
+                    message: "servicoId, data e horario são obrigatórios"
+                });
+            }
+
+            const agendamento = await agendamentoService.create(
+                clienteId,
+                servicoId,
+                data,
+                horario
+            );
+
+            return res.status(201).json({
+                message: "Agendamento criado com sucesso",
+                agendamento
+            });
+
+        } catch (error) {
+            console.error("Erro ao criar agendamento:", error);
+
+            return res.status(400).json({
+                message: error.message
+            });
+        }
+    },
+    async confirmarAgendamento(req,res){
+        try {
+        const userId = req.user.userId;
+        console.log("Id do usuário ", userId)
+        const prestador = await prestadorService.findByUserId(userId)
+        console.log("Id do prestador ", prestador.id)
+        const {agendamentoId} = req.body;
+        
+        const agendamento = await agendamentoService.confirmar(agendamentoId,prestador.id);
+        return res.status(200).json(agendamento);
+        } catch (error) {
+            console.error(error)
+            res.status(500).json({erro: error.message})
+        }
+    },
+    async cancelarAgendamneto(req,res){
+        try{
+            const userId = req.user.userId;
+            console.log("User ID:", userId)
+            const agendamentoId = req.body.agendamentoId;
+            console.log("ID agendamento:",agendamentoId)
+
+            const agendamentoCancelado = await agendamentoService.cancelar(userId,agendamentoId);
+            return res.status(200).json(agendamentoCancelado);
+
+        }catch(error){
+            console.error(error)
+            res.status(500).json({erro: error.message})
+        }
+    },
+    async concluirAgendamneto(req,res){
+        try{
+            const userId = req.user.userId;
+            console.log("User ID:", userId)
+            const agendamentoId = req.body.agendamentoId;
+            console.log("ID agendamento:",agendamentoId)
+
+            const agendamentoConcluido = await agendamentoService.concluir(userId,agendamentoId);
+            return res.status(200).json(agendamentoConcluido);
+
+        }catch(error){
+            console.error(error)
+            res.status(500).json({erro: error.message})
+        }
+    },
+    async remarcarAgendamneto(req,res){
+        try{
+            const userId = req.user.userId;
+            console.log("User ID:", userId)
+
+            const agendamentoId = req.body.agendamentoId;
+            console.log("ID agendamento:",agendamentoId)
+
+            const novaData = req.body.novaData;
+            console.log("Nova data agendamento:",novaData)
+
+            const novoHorario = req.body.novoHorario;
+            console.log("Novo horário do agendamento:",novoHorario)
+
+            const agendamentoRemarcado = await agendamentoService.remarcar(userId,agendamentoId,novaData,novoHorario);
+            return res.status(200).json(agendamentoRemarcado);
+
+        }catch(error){
+            console.error(error)
+            res.status(500).json({erro: error.message})
+        }
+    }
+};
+
+export default agendamentoController;

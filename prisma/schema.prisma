@@ -12,42 +12,74 @@ enum Role {
   PRESTADOR
 }
 
+enum StatusAgendamento {
+  MARCADO
+  CONFIRMADO
+  CONCLUIDO
+  CANCELADO
+}
+
 model User {
-  id          Int          @id @default(autoincrement())
-  nome        String
-  email       String       @unique
-  senha       String
+  id        Int      @id @default(autoincrement())
+  nome      String
+  email     String   @unique
+  senha     String
+  role      Role     @default(CLIENTE)
 
-  role        Role         @default(CLIENTE)
+  prestador Prestador?
 
-  prestador   Prestador?
+  // Agendamentos realizados pelo cliente
+  agendamentos Agendamento[]
 
-  createdAt   DateTime     @default(now())
+  createdAt DateTime @default(now())
 }
 
 model Prestador {
-  id            Int       @id @default(autoincrement())
+  id          Int      @id @default(autoincrement())
+  descricao   String
+  precoHora   Float
+  experiencia Int
 
-  descricao     String
-  precoHora     Float
-  experiencia   Int
+  userId      Int      @unique
+  user        User     @relation(fields: [userId], references: [id])
 
-  userId        Int       @unique
-  user          User      @relation(fields: [userId], references: [id])
+  servicos    Servico[]
 
-  createdAt     DateTime  @default(now())
-  servicos Servico[]
+  createdAt   DateTime @default(now())
 }
-model Servico{
-  id Int @id @default(autoincrement())
-  titulo String
-  descricao String
-  preco Float
-  categoria String?
-  imagem String?
+
+model Servico {
+  id          Int      @id @default(autoincrement())
+  titulo      String
+  descricao   String
+  preco       Float
+  categoria   String?
+  imagem      String?
 
   prestadorId Int
-  prestador Prestador @relation(fields: [prestadorId], references: [id])
+  prestador   Prestador @relation(fields: [prestadorId], references: [id])
+
+  // Agendamentos deste serviço
+  agendamentos Agendamento[]
+
+  createdAt   DateTime @default(now())
+}
+
+model Agendamento {
+  id        Int      @id @default(autoincrement())
+
+  // Cliente que realizou o agendamento
+  clienteId Int
+  cliente   User     @relation(fields: [clienteId], references: [id])
+
+  // Serviço que foi agendado
+  servicoId Int
+  servico   Servico  @relation(fields: [servicoId], references: [id])
+
+  data      DateTime
+  horario   String
+
+  status    StatusAgendamento @default(MARCADO)
 
   createdAt DateTime @default(now())
 }

@@ -47,6 +47,6 @@ export const me = async (req,res) =>
     return res.json(prestador);
     
     } catch(error){
-        res.statu(500).json(error)
+        res.status(500).json(error)
     }
 }

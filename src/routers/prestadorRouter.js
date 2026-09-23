@@ -8,3 +8,5 @@ prestadorRoutes.post("/perfil", authMiddleware,createPrestador);
 prestadorRoutes.get("/me", authMiddleware,me);
 
 export default prestadorRoutes;
+
+//CRIAR ROTA EDIT DO PRESTADOR
