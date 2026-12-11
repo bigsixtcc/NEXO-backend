@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE `servico` ADD COLUMN `duracaoMinutos` INTEGER NULL,
+    ADD COLUMN `tipoPreco` ENUM('FIXO', 'POR_HORA', 'A_COMBINAR') NOT NULL DEFAULT 'FIXO';

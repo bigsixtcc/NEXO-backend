@@ -1,33 +1,21 @@
-import fs from "fs";
 import multer from "multer";
-import path from "path";
+import { CloudinaryStorage } from "multer-storage-cloudinary";
+import cloudinary from "../config/cloudinary.js";
 
-const uploadDir = "uploads/";
-
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
-
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadDir);
-  },
-
-  filename: (req, file, cb) => {
-    const extensao = path.extname(file.originalname);
-
-    const nomeArquivo =
-      Date.now() +
-      "-" +
-      Math.round(Math.random() * 1e9) +
-      extensao;
-
-    cb(null, nomeArquivo);
-  },
+const storage = new CloudinaryStorage({
+    cloudinary,
+    params: {
+        folder: "nexo/servicos",
+        allowed_formats: ["jpg", "jpeg", "png", "webp"],
+        transformation: [{ width: 1600, crop: "limit", quality: "auto" }]
+    }
 });
 
 const upload = multer({
-  storage,
+    storage,
+    limits: { fileSize: 5 * 1024 * 1024 }, // 5 MB por arquivo
+    fileFilter: (req, file, cb) =>
+        cb(null, ["image/jpeg", "image/png", "image/webp"].includes(file.mimetype))
 });
-
+console.log("UPLOAD CLOUDINARY CARREGADO");
 export default upload;

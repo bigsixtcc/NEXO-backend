@@ -12,11 +12,30 @@ const userService = {
             where:{email}
         })
     },
-    async findById(Id){
+    async findByUserId(userId){
+        console.log("User id service:", userId)
         return await prisma.user.findUnique({
+<<<<<<< HEAD
             where:{id}
         })
     },
+=======
+            where:{id : Number(userId)},
+            include: {
+                agendamentos: {
+                    include: {
+                        servico: {
+                            include: { 
+                                prestador: { 
+                                    include: { user: true } 
+                                            } 
+                                    }
+                                }
+                            }
+                         }
+                }})
+    }
+>>>>>>> prototipo-02
 }
 
 export default userService;
