@@ -3,8 +3,6 @@ import router from './routers/userRouter.js';
 import prestadorRouters from './routers/prestadorRouter.js'
 import servicoRouters from './routers/servicoRouter.js';
 import clienteRouter from './routers/clienteRouter.js';
-import emailRouter from './routers/emailRouter.js';
-import path from "path";
 import cors from "cors";
 import agendamentoRouter from './routers/agendamentoRouter.js';
 import empresaRoutes from './routers/empresaRouter.js';
