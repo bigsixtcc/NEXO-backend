@@ -15,11 +15,6 @@ const userService = {
     async findByUserId(userId){
         console.log("User id service:", userId)
         return await prisma.user.findUnique({
-<<<<<<< HEAD
-            where:{id}
-        })
-    },
-=======
             where:{id : Number(userId)},
             include: {
                 agendamentos: {
@@ -35,7 +30,6 @@ const userService = {
                          }
                 }})
     }
->>>>>>> prototipo-02
 }
 
 export default userService;
