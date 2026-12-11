@@ -2,13 +2,15 @@ import agendamentoService from "../service/agendamentoService.js";
 import prestadorService from "../service/prestadorService.js"
 const agendamentoController = {
 
-    async create(req, res) {
+        async create(req, res) {
         try {
-            // ID do cliente vem do JWT
-            const clienteId = req.user.userId;
+            // ID do usuário logado vem do JWT (cliente OU empresa).
+            // Nunca aceite clienteId/empresaId vindo do body.
+            const userId = req.user.userId;
 
             // Dados enviados pelo frontend
-            const { servicoId, data, horario } = req.body;
+            // recorrencia e dataFim são opcionais (só empresas usam)
+            const { servicoId, data, horario, recorrencia = "NENHUMA", dataFim } = req.body;
 
             // Validação básica
             if (!servicoId || !data || !horario) {
@@ -17,16 +19,35 @@ const agendamentoController = {
                 });
             }
 
-            const agendamento = await agendamentoService.create(
-                clienteId,
+            if (!["NENHUMA", "SEMANAL", "MENSAL"].includes(recorrencia)) {
+                return res.status(400).json({
+                    message: "recorrencia deve ser NENHUMA, SEMANAL ou MENSAL"
+                });
+            }
+
+            if (recorrencia !== "NENHUMA" && !dataFim) {
+                return res.status(400).json({
+                    message: "dataFim é obrigatória para agendamentos recorrentes"
+                });
+            }
+
+            // O service devolve { agendamento, total }
+            const { agendamento, total } = await agendamentoService.create(
+                userId,
                 servicoId,
                 data,
-                horario
+                horario,
+                { recorrencia, dataFim }
             );
 
+            // "agendamento" continua no mesmo formato de antes,
+            // então o frontend atual não quebra
             return res.status(201).json({
-                message: "Agendamento criado com sucesso",
-                agendamento
+                message: total > 1
+                    ? `${total} agendamentos criados com sucesso`
+                    : "Agendamento criado com sucesso",
+                agendamento,
+                total
             });
 
         } catch (error) {
@@ -67,6 +88,22 @@ const agendamentoController = {
             res.status(500).json({erro: error.message})
         }
     },
+
+    // NOVO: cancela este agendamento e os próximos da mesma série
+    async cancelarSerieAgendamento(req, res) {
+        try {
+            const userId = req.user.userId;
+            const { agendamentoId } = req.body;
+
+            const resultado = await agendamentoService.cancelarSerie(userId, agendamentoId);
+            return res.status(200).json(resultado); // { canceladas: N }
+
+        } catch (error) {
+            console.error(error);
+            res.status(500).json({ erro: error.message });
+        }
+    },
+
     async concluirAgendamneto(req,res){
         try{
             const userId = req.user.userId;

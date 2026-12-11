@@ -1,0 +1,6 @@
+-- AlterTable
+ALTER TABLE `user` ADD COLUMN `emailVerificado` BOOLEAN NOT NULL DEFAULT false,
+    ADD COLUMN `pinEnviadoEm` DATETIME(3) NULL,
+    ADD COLUMN `pinExpira` DATETIME(3) NULL,
+    ADD COLUMN `pinHash` VARCHAR(191) NULL,
+    ADD COLUMN `pinTentativas` INTEGER NOT NULL DEFAULT 0;

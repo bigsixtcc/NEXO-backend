@@ -2,6 +2,7 @@ import prisma from "../database/prismaClient.js"
 import bcrypt from "bcrypt"
 import jwt from "jsonwebtoken"
 import userService from "../service/userService.js";
+import emailVerificacaoService from "../service/emailVerificacaoService.js";
 
 export const register = async (req, res) => {
     try {
@@ -22,7 +23,13 @@ export const register = async (req, res) => {
         const user = await userService.createUser({
             nome,email,senha:senhaHash,role
         })
-        res.status(201).json(user)
+    try {
+        await emailVerificacaoService.enviarPin(user.id);
+    } catch (e) {
+        // O cadastro já existe; o usuário pode pedir reenvio depois
+        console.error("Falha ao enviar PIN:", e);
+    }
+        return res.status(201).json({ message: "Cadastro realizado. Verifique seu e-mail.", email: user.email });
 
     } catch (error) {
         console.log(error)
@@ -51,6 +58,12 @@ export async function login(req, res) {
         });
     }
 
+    if(!user.emailVerificado){
+        return res.status(403).json({
+            erro: "Verifique seu e-mail antes de entrar",
+            codigo: "EMAIL_NAO_VERIFICADO",
+        });
+    }
     const token = jwt.sign(
         { userId: user.id },
         process.env.JWT_SECRET,

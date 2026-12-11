@@ -10,6 +10,7 @@ datasource db {
 enum Role {
   CLIENTE
   PRESTADOR
+  EMPRESA
 }
 
 enum StatusAgendamento {
@@ -19,6 +20,34 @@ enum StatusAgendamento {
   CANCELADO
 }
 
+enum TipoPreco {
+  FIXO        // valor único pelo serviço
+  POR_HORA    // valor cobrado por hora
+  A_COMBINAR  // negociado com o prestador
+}
+
+// ETAPA 2: recorrência do agendamento (só empresas usam)
+enum Recorrencia {
+  NENHUMA
+  SEMANAL
+  MENSAL
+}
+
+// ETAPA 3: ciclo de vida do pedido de orçamento
+enum StatusOrcamento {
+  ABERTO     // recebendo propostas
+  FECHADO    // uma proposta foi aceita
+  CANCELADO  // a empresa desistiu
+}
+
+// ETAPA 3: situação da proposta de um prestador
+enum StatusProposta {
+  ENVIADA    // aguardando a decisão da empresa
+  ACEITA     // escolhida: virou um Agendamento
+  RECUSADA   // outra foi escolhida ou o orçamento foi cancelado
+}
+
+
 model User {
   id        Int      @id @default(autoincrement())
   nome      String
@@ -26,41 +55,88 @@ model User {
   senha     String
   role      Role     @default(CLIENTE)
 
+  emailVerificado  Boolean   @default(false)
+  pinHash          String?    // hash do PIN (nunca o PIN puro)
+  pinExpira        DateTime?  // validade do PIN
+  pinTentativas    Int        @default(0) // erros seguidos
+  pinEnviadoEm     DateTime?  // controle do intervalo de reenvio
+  
+  resetPinHash      String?   // hash do PIN de recuperação
+  resetPinExpira    DateTime? // quando o PIN deixa de valer
+  resetTentativas   Int       @default(0) // tentativas erradas do PIN atual
+  empresa Empresa?
   prestador Prestador?
 
   // Agendamentos realizados pelo cliente
   agendamentos Agendamento[]
 
+  mensagensEnviadas Mensagem[] @relation("MensagensEnviadas")
   createdAt DateTime @default(now())
 }
 
 model Prestador {
-  id          Int      @id @default(autoincrement())
+  id          Int       @id @default(autoincrement())
   descricao   String
   precoHora   Float
   experiencia Int
+  userId      Int       @unique
+  createdAt   DateTime  @default(now())
+  imagem      String?
+  imagemPublicId String?
+  cnpj        String    @unique
 
-  userId      Int      @unique
-  user        User     @relation(fields: [userId], references: [id])
+  cep         String
+  rua         String
+  numero      String
+  complemento String?
+  bairro      String
+  cidade      String
+  estado      String
 
-  servicos    Servico[]
+  user       User       @relation(fields: [userId], references: [id])
+  servicos   Servico[]
+  disponibilidades Disponibilidade[]
 
-  createdAt   DateTime @default(now())
+  // NOVO (Etapa 3): propostas de orçamento enviadas por este prestador
+  propostas  PropostaOrcamento[]
+}
+
+model Empresa {
+  id           Int           @id @default(autoincrement())
+  razaoSocial  String
+  nomeFantasia String
+  cnpj         String        @unique   // guardado só com números (14 dígitos)
+  telefone     String
+  endereco     String
+  userId       Int           @unique   // @unique garante 1 empresa por usuário
+  user         User          @relation(fields: [userId], references: [id])
+  agendamentos Agendamento[]           // histórico de contratações da empresa
+
+  // NOVO (Etapa 3): pedidos de orçamento criados pela empresa
+  orcamentos   Orcamento[]
+
+  createdAt    DateTime      @default(now())
 }
 
 model Servico {
   id          Int      @id @default(autoincrement())
   titulo      String
-  descricao   String
+  descricao   String @db.Text
   preco       Float
   categoria   String?
   imagem      String?
+  imagens     ServicoImagem[]
+
+  // NOVOS
+  duracaoMinutos Int?                         // opcional: serviços antigos ficam null
+  tipoPreco      TipoPreco @default(FIXO)     // serviços antigos viram FIXO
 
   prestadorId Int
   prestador   Prestador @relation(fields: [prestadorId], references: [id])
-
-  // Agendamentos deste serviço
   agendamentos Agendamento[]
+
+  // NOVO (Etapa 3): propostas de orçamento feitas com este serviço
+  propostas   PropostaOrcamento[]
 
   createdAt   DateTime @default(now())
 }
@@ -69,17 +145,115 @@ model Agendamento {
   id        Int      @id @default(autoincrement())
 
   // Cliente que realizou o agendamento
-  clienteId Int
-  cliente   User     @relation(fields: [clienteId], references: [id])
+  clienteId Int?
+  cliente   User?     @relation(fields: [clienteId], references: [id])
 
+  empresaId Int?                                 
+  empresa   Empresa? @relation(fields: [empresaId], references: [id])
   // Serviço que foi agendado
   servicoId Int
   servico   Servico  @relation(fields: [servicoId], references: [id])
 
   data      DateTime
   horario   String
+  mensagens Mensagem[]
 
   status    StatusAgendamento @default(MARCADO)
 
+  // ETAPA 2: agendamento recorrente
+  recorrencia        Recorrencia @default(NENHUMA)
+  grupoRecorrenciaId String?     // mesmo valor em todas as ocorrências da série (null = avulso)
+
+  // ETAPA 3: preço negociado via orçamento (null = vale o preço do serviço)
+  valorCombinado Float?
+  // ETAPA 3: proposta que originou este agendamento (se veio de um orçamento)
+  proposta       PropostaOrcamento?
+
   createdAt DateTime @default(now())
+
+  @@index([grupoRecorrenciaId])
+}
+
+// ETAPA 3: pedido de orçamento criado por uma empresa
+model Orcamento {
+  id          Int             @id @default(autoincrement())
+  empresaId   Int
+  titulo      String
+  descricao   String          @db.Text
+  categoria   String          // define quais prestadores veem o pedido
+  prazo       DateTime?       // data limite para receber propostas (opcional)
+  status      StatusOrcamento @default(ABERTO)
+  createdAt   DateTime        @default(now())
+
+  empresa     Empresa             @relation(fields: [empresaId], references: [id])
+  propostas   PropostaOrcamento[]
+
+  @@index([categoria, status])
+  @@index([empresaId])
+}
+
+// ETAPA 3: resposta de um prestador a um orçamento
+model PropostaOrcamento {
+  id          Int            @id @default(autoincrement())
+  orcamentoId Int
+  prestadorId Int
+  servicoId   Int            // serviço do prestador que será agendado se aceita
+  valor       Float          // preço combinado
+  data        DateTime       // data proposta para o atendimento
+  horario     String         // "HH:MM"
+  mensagem    String?        @db.Text
+  status      StatusProposta @default(ENVIADA)
+  createdAt   DateTime       @default(now())
+
+  // Preenchido quando a empresa aceita (a proposta vira agendamento)
+  agendamentoId Int?         @unique
+
+  orcamento   Orcamento    @relation(fields: [orcamentoId], references: [id], onDelete: Cascade)
+  prestador   Prestador    @relation(fields: [prestadorId], references: [id])
+  servico     Servico      @relation(fields: [servicoId], references: [id])
+  agendamento Agendamento? @relation(fields: [agendamentoId], references: [id])
+
+  // Cada prestador envia no máximo 1 proposta por orçamento
+  @@unique([orcamentoId, prestadorId])
+  @@index([prestadorId])
+}
+
+model Disponibilidade {
+  id          Int       @id @default(autoincrement())
+  prestadorId Int
+  diaSemana   Int       // 0 = domingo, 1 = segunda ... 6 = sábado
+  horaInicio  String    // "08:00"
+  horaFim     String    // "17:00"
+
+  prestador Prestador @relation(fields: [prestadorId], references: [id])
+
+  @@index([prestadorId, diaSemana])
+}
+
+model Mensagem {
+  id            Int         @id @default(autoincrement())
+  agendamentoId Int
+  remetenteId   Int
+  conteudo      String
+  lida          Boolean     @default(false)
+  createdAt     DateTime    @default(now())
+
+  agendamento   Agendamento @relation(fields: [agendamentoId], references: [id])
+  remetente     User        @relation("MensagensEnviadas", fields: [remetenteId], references: [id])
+
+  @@index([agendamentoId, createdAt])
+}
+
+model ServicoImagem {
+  id        Int      @id @default(autoincrement())
+  servicoId Int
+  url       String             // URL completa do Cloudinary
+  publicId  String             // necessário para apagar depois
+  legenda   String?
+  ordem     Int      @default(0)
+  createdAt DateTime @default(now())
+
+  servico   Servico  @relation(fields: [servicoId], references: [id], onDelete: Cascade)
+
+  @@index([servicoId, ordem])
 }
